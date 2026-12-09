@@ -1,0 +1,22 @@
+{
+  "name": "graphiql-holm-app",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "vite build",
+    "test": "node --test ../tests/*.test.mjs"
+  },
+  "dependencies": {
+    "@graphiql/plugin-collections": "1.0.2",
+    "@graphiql/react": "1.1.0",
+    "@graphiql/toolkit": "1.0.1",
+    "graphiql": "6.1.0",
+    "graphql": "17.0.2",
+    "react": "19.2.4",
+    "react-dom": "19.2.4"
+  },
+  "devDependencies": {
+    "vite": "7.3.5"
+  }
+}
