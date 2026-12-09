@@ -1,15 +1,15 @@
 # Graph Workspace: optional Holm deployment
 
-Graph Workspace is a standalone app built with GraphiQL. The editor, sidebar, Collections panel, import/export, and Save button are the released GraphiQL UI. The only added UI is a small app bar for account controls, collection sync status, and share links. Nothing in the GraphiQL packages, existing examples, or upstream build and deploy paths depends on Holm.
+Graph Workspace is a standalone app built with GraphiQL. The editor, sidebar, Collections panel, import/export, and Save button are the released GraphiQL UI. The only added editor UI is an avatar beside the operation picker. Open it for sign-in, account controls, and collection sync status. Nothing in the GraphiQL packages, existing examples, or upstream build and deploy paths depends on Holm.
 
 ## What changes on Holm
 
 - **Signed in:** named Collections are private to the signed-in Holm member. Open the same app on another device and sign in as the same member to retrieve them. The editor still talks directly to your configured GraphQL endpoint. Holm sign-in does not authenticate requests to that endpoint.
 - **Signed out:** the stock editor works with browser-local guest Collections. Nothing is migrated on sign-in. To migrate, export JSON as a guest (or from another GraphiQL instance), remove sensitive values and request headers, and import it while signed in.
-- **Conflicts:** the app checks revisions before committing the full collection list. When another session has saved first, copy any unsaved work and choose **Reload collections**; the app does not overwrite the newer server copy. Editor tab drafts are not reset by reloading collections. Stock collection-list edits are optimistic, so check the app bar for a persistence error before closing the page.
-- **Share links:** publish a previewed, read-only copy of the name and query text of an already saved operation. A signed-in app user with the URL can read it. You can update the same URL from a new saved version, revoke it, or let it expire after seven days. A link does not grant access to your collections, run the operation, or include variables or headers. It is not restricted to specific named recipients. Changes to an operation do not automatically publish or revoke its links; copies already downloaded or copied by recipients cannot be revoked.
+- **Conflicts:** the app checks revisions before committing the full collection list. When another session has saved first, copy any unsaved work, then refresh the page. The app does not overwrite the newer server copy. Check the sync status and any save error in the account menu before closing the page.
+- **Existing share links:** the editor no longer offers hosted links. Previously created links can still be opened by a signed-in user with the URL until they expire; they expose only the saved name and query text.
 
-The app syncs saved operations and their variables, not tab drafts, settings, execution history, or results. Private saves reject non-empty request headers. **Do not put credentials or sensitive values in query text or variables.** GraphiQL’s built-in clipboard/export still acts on the in-memory Collections view; it is not the same as Holm's share-link feature and may include variables or unsaved changes. Review exports before sending them. Browser-local drafts and history are not protected from someone with access to the browser profile.
+The app syncs saved operations and their variables, not tab drafts, settings, execution history, or results. Private saves reject non-empty request headers. **Do not put credentials or sensitive values in query text or variables.** GraphiQL’s built-in clipboard/export acts on the in-memory Collections view and may include variables or unsaved changes. Review exports before sending them. Browser-local drafts and history are not protected from someone with access to the browser profile.
 
 ## Build and deploy
 
@@ -35,9 +35,10 @@ holm @<peer> app install github.com/merinm488/graphiql/holm@v0.1.0 --host <your-
 
 ## Verify on a Holm node
 
-1. Open two browser profiles as the same user, and one as a different user. In the first, save `query Countries { countries { code name } }` to a named collection. Reload the second and open the saved operation. The different account should not see it.
-2. Save competing edits from stale sessions. Verify the stale write reports a conflict instead of overwriting the newer one; use **Reload collections** to recover. Check query execution, Monaco completion, and collection import/export still work with the stock UI.
-3. Create a share link, open it in the different account, and verify that only the query and name are visible. Update the saved query and use **Update with previewed query**; the old URL should serve the new version. Revoke the link and reopen it; it should no longer resolve.
-4. Verify sign-out and guest Collections. Try saving an operation with a sample request header while signed in; the save should fail explicitly.
+1. Open the account menu beside the operation picker. Check that it shows **Sign in** as a guest and the member’s avatar, **Account**, and **Sign out** after sign-in. Open two browser profiles as the same user, and one as a different user. In the first, save `query Countries { countries { code name } }` to a named collection. Reload the second and open the saved operation. The different account should not see it.
+2. Save competing edits from stale sessions. Verify the stale write reports a conflict instead of overwriting the newer one. Copy any unsaved work and refresh the page to recover. Check query execution, Monaco completion, and collection import/export still work with the stock UI.
+3. Verify sign-out and guest Collections. Try saving an operation with a sample request header while signed in; the save should fail explicitly.
+
+The browser-tab icon is the [SWAPI GraphQL demo’s favicon](https://github.com/graphql/swapi-graphql/blob/a3bdd9417584833daa9238c6397bb33ded1428dc/public/favicon.ico), © GraphQL Contributors, under the [MIT license](https://github.com/graphql/swapi-graphql/blob/a3bdd9417584833daa9238c6397bb33ded1428dc/LICENSE-examples). It is bundled locally; the favicon does not change the configured GraphQL endpoint.
 
 See the upstream [GraphiQL MIT license](../LICENSE). The example is maintained separately from the upstream GraphiQL packages.

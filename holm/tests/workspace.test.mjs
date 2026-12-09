@@ -43,6 +43,8 @@ function memoryDS() {
       if ("$lte" in Object(value)) return row[key] <= value.$lte;
       return row[key] === value;
     });
+  const storeValue = (value) =>
+    JSON.parse(JSON.stringify(value, (_key, field) => field ?? null));
   const ds = {
     find: (name, filter, { limit = Infinity } = {}) =>
       structuredClone(
@@ -53,11 +55,11 @@ function memoryDS() {
     findOne: (name, filter) => ds.find(name, filter, { limit: 1 })[0] ?? null,
     count: (name, filter) => ds.find(name, filter).length,
     insert: (name, row) =>
-      table(name).push({ ...structuredClone(row), id: String(++sequence) }),
+      table(name).push({ ...storeValue(row), id: String(++sequence) }),
     update: (name, filter, { $set }) =>
       table(name)
         .filter((row) => matches(row, filter))
-        .forEach((row) => Object.assign(row, structuredClone($set))),
+        .forEach((row) => Object.assign(row, storeValue($set))),
     delete: (name, filter) =>
       tables.set(
         name,
@@ -79,7 +81,13 @@ function fixture() {
       holm: {
         auth: {
           isLoggedIn: () => Boolean(id),
-          getMember: () => id && { id, name: id },
+          getMember: () =>
+            id && {
+              id,
+              name: id,
+              picture: `${origin}/auth/avatar?seed=${id}`,
+              email: `${id}@example.test`,
+            },
           getLoginURL: () => "/auth/login",
           getAccountURL: () => "/auth/account",
           getLogoutURL: () => "/auth/logout",
@@ -91,6 +99,7 @@ function fixture() {
   }
   return {
     shared,
+    members,
     sendAs,
     client: (id, account = id) =>
       createWorkspaceRequest(account, (path, init) => sendAs(id, path, init)),
@@ -114,7 +123,11 @@ test("static routes are delegated; private routes require sign-in and bind the c
   const { sendAs, client } = fixture();
   assert.equal(await (await sendAs(null, "/")).text(), "static");
   assert.equal((await client(null)("/api/session")).member, null);
-  assert.equal((await client("alice")("/api/session")).member.id, "alice");
+  assert.deepEqual((await client("alice")("/api/session")).member, {
+    id: "alice",
+    name: "alice",
+    picture: `${origin}/auth/avatar?seed=alice`,
+  });
   await assert.rejects(client(null)("/api/collections"), isStatus(401));
   await assert.rejects(
     client("bob", "alice")("/api/collections"),
@@ -161,6 +174,45 @@ test("same member sees saved operations and variables on another session; a diff
   assert.equal(
     (await alice1("/api/collections")).collections[0].items[0].name,
     item.name,
+  );
+});
+
+test("null optional text from an older snapshot does not prevent saving again", async () => {
+  const { client, members } = fixture();
+  const alice = client("alice");
+  await alice("/api/collections");
+  const { variables, ...withoutVariables } = item;
+  const expected = [{ ...initial[0], items: [withoutVariables] }];
+  const previous = [
+    {
+      ...initial[0],
+      description: null,
+      items: [{ ...withoutVariables, description: null, variables: null }],
+    },
+  ];
+  members.get("alice").insert("workspaces", {
+    key: "collections",
+    revision: 1,
+    collections: previous,
+  });
+  assert.deepEqual(await alice("/api/collections"), {
+    revision: 1,
+    collections: expected,
+  });
+  assert.deepEqual(await put(alice, 1, previous), { revision: 2 });
+  assert.deepEqual(await alice("/api/collections"), {
+    revision: 2,
+    collections: expected,
+  });
+  await assert.rejects(
+    put(alice, 2, [{ ...expected[0], description: { text: "invalid" } }]),
+    /Invalid description/,
+  );
+  await assert.rejects(
+    put(alice, 2, [
+      { ...expected[0], items: [{ ...withoutVariables, name: null }] },
+    ]),
+    /Invalid name/,
   );
 });
 
@@ -263,7 +315,7 @@ test("client load, header rejection, conflict recovery, and saved status follow 
   await put(alice, 0);
   await assert.rejects(adapter.save([]), isStatus(409));
   assert.equal(events.at(-1).state, "error");
-  await assert.rejects(adapter.save([]), /reload/);
+  await assert.rejects(adapter.save([]), /refresh this page/);
   assert.deepEqual(await adapter.load(), initial);
   await adapter.save([
     { ...initial[0], items: [{ ...item, headers: " {} " }] },

@@ -46,7 +46,7 @@ export function collectionsStorage(request, initial, onChange) {
       try {
         if (stale)
           throw new Error(
-            "Copy any unsaved work, then reload the saved collections before saving again.",
+            "Copy any unsaved work, then refresh this page before saving again.",
           );
         const payload = collections.map((collection) => ({
           ...collection,

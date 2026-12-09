@@ -53,11 +53,17 @@ async function readJSON(request) {
   return value;
 }
 
-function bounded(value, max, label, optional = false) {
-  if (value === undefined && optional) return undefined;
+function bounded(value, max, label) {
   if (typeof value !== "string" || value.length > max)
     fail(400, `Invalid ${label}.`);
   return value;
+}
+
+// Older snapshots can materialize absent optional fields as null. Keep
+// them absent both in stored data and in the CollectionsStorage response.
+function optionalText(entry, key, max) {
+  const value = entry[key];
+  return value == null ? {} : { [key]: bounded(value, max, key) };
 }
 
 function metadata(entry, ids) {
@@ -73,7 +79,7 @@ function metadata(entry, ids) {
   return {
     id: entry.id,
     name: bounded(entry.name, 256, "name"),
-    description: bounded(entry.description, 4000, "description", true),
+    ...optionalText(entry, "description", 4000),
     createdAt: entry.createdAt,
     updatedAt: entry.updatedAt,
   };
@@ -100,7 +106,7 @@ function validateCollections(collections) {
       return {
         ...info,
         query: bounded(item.query, 64_000, "operation text"),
-        variables: bounded(item.variables, 32_000, "variables", true),
+        ...optionalText(item, "variables", 32_000),
       };
     });
     return { ...group, items };
@@ -144,7 +150,13 @@ async function api(request, holm, url) {
   const member = holm.auth.isLoggedIn() ? holm.auth.getMember() : null;
   if (route === "/api/session")
     return json({
-      member: member ? { id: member.id, name: member.name ?? "" } : null,
+      member: member
+        ? {
+            id: member.id,
+            name: member.name ?? "",
+            picture: member.picture ?? null,
+          }
+        : null,
       loginURL: holm.auth.getLoginURL("/"),
       accountURL: member ? holm.auth.getAccountURL("/") : null,
       logoutURL: member ? holm.auth.getLogoutURL() : null,
@@ -168,7 +180,7 @@ async function api(request, holm, url) {
       const row = snapshot(ds);
       return json({
         revision: row?.revision ?? 0,
-        collections: row?.collections ?? [],
+        collections: validateCollections(row?.collections ?? []),
       });
     }
     if (!safeInteger(body.revision)) fail(400, "Invalid collection revision.");
@@ -185,7 +197,7 @@ async function api(request, holm, url) {
       }) ??
         fail(
           409,
-          "Collections changed in another session. Copy any unsaved work, then reload the saved collections.",
+          "Collections changed in another session. Copy any unsaved work, then refresh this page.",
         ),
     );
   }
